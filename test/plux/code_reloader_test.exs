@@ -39,7 +39,7 @@ defmodule Plux.CodeReloaderTest do
       end
       """)
 
-      CodeReloadPlug.call(conn(:get, "/", %{}), [])
+      CodeReloadPlug.call(conn(:get, "/"), [])
 
       # Use `apply/3` to avoid compilation warnings.
       assert apply(Plux.CodeReloaderTest.Module, :test, []) == :first
@@ -50,14 +50,14 @@ defmodule Plux.CodeReloaderTest do
       end
       """)
 
-      CodeReloadPlug.call(conn(:get, "/", %{}), [])
+      CodeReloadPlug.call(conn(:get, "/"), [])
 
       # Use `apply/3` to avoid compilation warnings.
       assert apply(Plux.CodeReloaderTest.Module, :test, []) == :second
 
       File.rm!(src_path)
 
-      CodeReloadPlug.call(conn(:get, "/", %{}), [])
+      CodeReloadPlug.call(conn(:get, "/"), [])
       refute Code.loaded?(Plux.CodeReloaderTest.Module)
     end)
   end
@@ -75,7 +75,7 @@ defmodule Plux.CodeReloaderTest do
 
       stderr_output =
         capture_io(:stderr, fn ->
-          CodeReloadPlug.call(conn(:get, "/", %{}), [])
+          CodeReloadPlug.call(conn(:get, "/"), [])
         end)
 
       # Use `apply/3` to avoid compilation warnings.
@@ -84,7 +84,7 @@ defmodule Plux.CodeReloaderTest do
 
       File.rm!(src_path)
 
-      CodeReloadPlug.call(conn(:get, "/", %{}), [])
+      CodeReloadPlug.call(conn(:get, "/"), [])
 
       refute Code.loaded?(Plux.CodeReloaderTest.Module)
     end)
@@ -102,7 +102,7 @@ defmodule Plux.CodeReloaderTest do
 
       {conn, stderr_output} =
         with_io(:stderr, fn ->
-          CodeReloadPlug.call(conn(:get, "/", %{}), [])
+          CodeReloadPlug.call(conn(:get, "/"), [])
         end)
 
       assert conn.status == 500
@@ -123,12 +123,12 @@ defmodule Plux.CodeReloaderTest do
       end
       """)
 
-      CodeReloadPlug.call(conn(:get, "/", %{}), [])
+      CodeReloadPlug.call(conn(:get, "/"), [])
       assert apply(Plux.CodeReloaderTest.Module, :comeback, []) == :ok
 
       File.rm!(src_path)
 
-      CodeReloadPlug.call(conn(:get, "/", %{}), [])
+      CodeReloadPlug.call(conn(:get, "/"), [])
 
       refute Code.loaded?(Plux.CodeReloaderTest.Module)
     end)
