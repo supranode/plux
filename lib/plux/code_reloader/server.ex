@@ -1,9 +1,10 @@
-# If a file exists, then use inotify; if it does not, then always reload
 defmodule Plux.CodeReloader.Server do
   @moduledoc false
   # A code reloading server that guarantees the code is reloaded serially.
 
   use GenServer
+
+  alias Plux.CodeReloadError
 
   @doc """
   Starts a code reloading server process linked to the current process.
@@ -33,10 +34,20 @@ defmodule Plux.CodeReloader.Server do
     config = Mix.Project.config()
     :ok = ensure_not_stale_config!(config)
 
+    # Back up critical modules (endpoints) to be able to restore them
+    # (to finish the request handling) in case the compilation fails.
+    module_backups = read_module_backups()
+
     case reload(config) do
-      {:noop, _} -> {:reply, :noop, state}
-      {:ok, _} -> {:reply, :ok, state}
-      {:error, error} -> {:reply, {:error, inspect(error)}, state}
+      {:noop, _} ->
+        {:reply, :noop, state}
+
+      {:ok, _} ->
+        {:reply, :ok, state}
+
+      {:error, diagnostics} ->
+        restore_module_backups(module_backups)
+        {:reply, {:error, %CodeReloadError{diagnostics: diagnostics}}, state}
     end
   end
 
@@ -75,4 +86,25 @@ defmodule Plux.CodeReloader.Server do
     compilers = config[:compilers] || Mix.compilers()
     Enum.each(compilers, &Mix.Task.reenable("compile.#{&1}"))
   end
+
+  defp read_module_backups do
+    config = Application.get_env(:plux, Plux.CodeReloader, [])
+    backup_modules = Keyword.get(config, :backup_modules, [])
+
+    Enum.map(backup_modules, &(&1 |> :code.which() |> read_module_backup()))
+  end
+
+  defp read_module_backup(path) when is_list(path) do
+    case File.read(path) do
+      {:ok, binary} -> {:ok, path, binary}
+      _ -> :error
+    end
+  end
+
+  defp read_module_backup(_path), do: :error
+
+  defp restore_module_backups(backups), do: Enum.each(backups, &restore_module_backup/1)
+
+  defp restore_module_backup({:ok, path, file}), do: File.write!(path, file)
+  defp restore_module_backup(:error), do: :ok
 end

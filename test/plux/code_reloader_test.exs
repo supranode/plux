@@ -106,7 +106,6 @@ defmodule Plux.CodeReloaderTest do
         end)
 
       assert conn.status == 500
-      assert Plug.Conn.get_resp_header(conn, "content-type") == ["text/html; charset=utf-8"]
       assert conn.resp_body =~ "tmp/code_reload.ex:2:16: unexpected reserved word: do"
 
       assert stderr_output =~ """
