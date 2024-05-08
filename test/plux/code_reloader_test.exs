@@ -135,7 +135,7 @@ defmodule Plux.CodeReloaderTest do
   end
 
   test "raises if configuration files are changed" do
-    # Modified POSIX time has second resolution.
+    # POSIX timestamps has second resolution.
     Process.sleep(1000)
 
     config_path = Path.join([File.cwd!(), "config", "config.exs"])
