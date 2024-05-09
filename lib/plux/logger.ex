@@ -134,27 +134,6 @@ defmodule Plux.Logger do
   @log_levels [:emergency, :alert, :critical, :error, :warning, :notice, :info, :debug]
 
   @doc """
-  Returns the metadata keys that are included by Plux.Logger by default.
-  """
-  @spec default_metadata_keys :: list(atom)
-  def default_metadata_keys do
-    [
-      :request_header_accept,
-      :request_header_user_agent,
-      :request_header_x_forwarded_for,
-      :request_host,
-      :request_id,
-      :request_ip,
-      :request_method,
-      :request_path,
-      :request_port,
-      :request_scheme,
-      :response_status_code,
-      :response_time_seconds
-    ]
-  end
-
-  @doc """
   Attaches the logger to the given `plug_telemetry_event_prefix`.
 
   See the "Options" section in the module document for the list of available
