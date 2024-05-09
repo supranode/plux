@@ -35,6 +35,9 @@ defmodule Plux.MixProject do
     [
       {:plug, "~> 1.15"},
       {:telemetry, "~> 1.0"},
+      {:jason, "~> 1.0"},
+
+      # Development dependencies
       {:ex_doc, ">= 0.0.0", only: :dev}
     ]
   end
