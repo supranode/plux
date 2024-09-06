@@ -3,7 +3,7 @@ defmodule Plux.LoggerTest do
   use Plug.Test
 
   setup do
-    on_exit(fn -> :telemetry.detach(Plux.Logger) end)
+    on_exit(fn -> Plux.Logger.detach() end)
   end
 
   defmodule MultilinePlug do
@@ -481,6 +481,31 @@ defmodule Plux.LoggerTest do
     assert_raise ArgumentError, message, fn ->
       Plux.Logger.attach([:raise, :plug], redacted_params: [0])
     end
+  end
+
+  test "raises if it is already attached to any of the telemetry events" do
+    Plux.Logger.attach([:raise, :plug], dispatch_event: nil, log_level: :info)
+
+    error_message = "Plux.Logger is already attached to the event [:raise, :plug, :start]"
+
+    assert_raise ArgumentError, error_message, fn ->
+      Plux.Logger.attach([:raise, :plug], dispatch_event: nil, log_level: :debug)
+    end
+  end
+
+  test "raises if it is already attached to the dispatch event" do
+    Plux.Logger.attach([:ok, :plug1], dispatch_event: [:raise, :dispatch], log_level: :info)
+
+    error_message = "Plux.Logger is already attached to the event [:raise, :dispatch]"
+
+    assert_raise ArgumentError, error_message, fn ->
+      Plux.Logger.attach([:ok, :plug2], dispatch_event: [:raise, :dispatch], log_level: :debug)
+    end
+  end
+
+  test "does not raise if it is already attached to the event but with the same configuration" do
+    Plux.Logger.attach([:ok, :plug])
+    Plux.Logger.attach([:ok, :plug])
   end
 
   defp capture_log_lines(fun) do

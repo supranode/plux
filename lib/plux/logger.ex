@@ -106,8 +106,12 @@ defmodule Plux.Logger do
       redaction" for more information.
 
     * `:dispatch_event` - the name of the event emitted before
-      dispatching to a matched route. The event must have the `Plug.Conn`
-      in the metadata. Defaults to `[:plug, :router_dispatch, :start]`.
+      dispatching a matched route. The event is used to log the
+      parameters of the request when `:multiline` is set to `true`
+      (when `:multiline` is set to `false` parameters are always
+      logged). If no event is emitted, `nil` is accepted. The event
+      metadata must include the `Plug.Conn` stored under the `:conn`
+      key. Defaults to `[:plug, :router_dispatch, :start]`.
 
   These options can also be configured globally:
 
@@ -136,16 +140,22 @@ defmodule Plux.Logger do
   @doc """
   Attaches the logger to the given `plug_telemetry_event_prefix`.
 
+  Raises an `ArgumentError` error if the telemetry events (or the
+  dispatch event) are already attached with a different configuration.
+
   See the "Options" section in the module document for the list of available
   options.
   """
-  @spec attach(keyword) :: :ok
-  def attach(plug_telemetry_event_prefix, options \\ []) do
+  @spec attach(:telemetry.event_prefix(), keyword) :: :ok
+  def attach(plug_telemetry_event_prefix, options \\ [])
+      when is_list(plug_telemetry_event_prefix) and is_list(options) do
     multiline? = get_config(options, :multiline, true)
     log_level = get_config(options, :log_level, :info)
     request_headers = get_config(options, :request_headers, [])
     response_headers = get_config(options, :response_headers, [])
     redacted_params = get_config(options, :redacted_params, [:password, :token, :secret])
+    start_event = plug_telemetry_event_prefix ++ [:start]
+    stop_event = plug_telemetry_event_prefix ++ [:stop]
     dispatch_event = get_config(options, :dispatch_event, [:plug, :router_dispatch, :start])
 
     cond do
@@ -175,30 +185,66 @@ defmodule Plux.Logger do
                 unlimited_inspect(redacted_params)
 
       true ->
-        config = %{
+        base_config = %{
           log_level: log_level,
           multiline: multiline?,
           request_headers: request_headers,
           response_headers: response_headers,
-          redacted_params: redacted_params,
-          start_event: plug_telemetry_event_prefix ++ [:start],
-          stop_event: plug_telemetry_event_prefix ++ [:stop],
-          dispatch_event: dispatch_event
+          redacted_params: redacted_params
         }
 
         events = [
-          plug_telemetry_event_prefix ++ [:start],
-          plug_telemetry_event_prefix ++ [:stop],
-          dispatch_event
+          start_event: start_event,
+          stop_event: stop_event,
+          dispatch_event: dispatch_event
         ]
 
-        :telemetry.attach_many(__MODULE__, events, &__MODULE__.handle_event/4, config)
+        # Due to how anonymous functions are implemented in the Erlang VM,
+        # it is best to avoid local function captures (`&handle_event/4`)
+        # as event handlers to achieve the best performance.
+        handler = &__MODULE__.handle_event/4
+
+        for {event_type, event} when not is_nil(event) <- events do
+          config = Map.put(base_config, event_type, event)
+
+          case get_handler(event) do
+            nil ->
+              :telemetry.attach({__MODULE__, event}, event, handler, config)
+
+            %{config: ^config} ->
+              :noop
+
+            _ ->
+              raise ArgumentError,
+                    "#{inspect(__MODULE__)} is already attached to the event #{inspect(event)}"
+          end
+        end
+
+        :ok
     end
   end
 
   defp get_config(options, key, default_value) do
     Keyword.get_lazy(options, key, fn ->
       Keyword.get(Application.get_env(:plux, __MODULE__, []), key, default_value)
+    end)
+  end
+
+  defp get_handler(event) do
+    Enum.find(
+      :telemetry.list_handlers([]),
+      &match?(%{id: {__MODULE__, ^event}}, &1)
+    )
+  end
+
+  @doc """
+  Detaches the logger from all the events.
+  """
+  @spec detach :: :ok
+  def detach do
+    Enum.each(:telemetry.list_handlers([]), fn
+      %{id: {__MODULE__, _} = handler_id} -> :telemetry.detach(handler_id)
+      _ -> :noop
     end)
   end
 
