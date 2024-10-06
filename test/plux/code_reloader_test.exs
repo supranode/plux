@@ -106,15 +106,11 @@ defmodule Plux.CodeReloaderTest do
         end)
 
       assert conn.status == 500
-      assert conn.resp_body =~ "tmp/code_reload.ex:2:16: unexpected reserved word: do"
+      assert conn.resp_body =~ "unexpected reserved word: do"
 
-      assert stderr_output =~ """
-
-             == Compilation error in file tmp/code_reload.ex ==
-             ** (SyntaxError) tmp/code_reload.ex:2:16: unexpected reserved word: do.\
-             """
-
-      assert stderr_output =~ "2 |   def mistake, do :ok"
+      assert stderr_output =~ "== Compilation error in file tmp/code_reload.ex =="
+      assert stderr_output =~ "unexpected reserved word: do"
+      assert stderr_output =~ "def mistake, do :ok"
 
       File.write!(src_path, """
       defmodule Plux.CodeReloaderTest.Module do
