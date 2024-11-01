@@ -3,6 +3,8 @@ defmodule Plux.Endpoint do
   TODOC
   """
 
+  # TODO Test this module
+
   defmacro __using__(options) do
     quote do
       use Plug.Builder
@@ -10,6 +12,22 @@ defmodule Plux.Endpoint do
       require Logger
 
       @otp_app Keyword.fetch!(unquote(options), :otp_app)
+
+      plug :maybe_put_secret_key_base
+
+      @doc """
+      Sets `:secret_key_base` in the given `conn`, if configured.
+
+      The `:secret_key_base` is essential for features like cookie signing
+      and encryption.
+      """
+      @spec maybe_put_secret_key_base(Plug.Conn.t(), keyword) :: Plug.Conn.t()
+      def maybe_put_secret_key_base(conn, _options) do
+        case Keyword.fetch(Application.get_env(@otp_app, __MODULE__, []), :secret_key_base) do
+          {:ok, secret_key_base} -> put_in(conn.secret_key_base, secret_key_base)
+          :error -> conn
+        end
+      end
 
       @doc """
       Returns the child specification to start the server
