@@ -3,7 +3,7 @@ defmodule Plux.JSONTest do
   use Plug.Test
 
   import Plug.Conn, only: [get_resp_header: 2, put_status: 2]
-  import Plux.JSON
+  import Plux.JSON, only: [json: 2, json: 3]
 
   test "json/2 sends a JSON response" do
     conn = json(conn(:get, "/"), %{id: 1, status: :succeeded})
