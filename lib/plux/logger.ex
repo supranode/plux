@@ -171,18 +171,18 @@ defmodule Plux.Logger do
         raise ArgumentError,
               "expected :request_headers to be a keyword list that defines the mapping " <>
                 "between Logger metadata keys (atoms) and request headers normalized to " <>
-                "lowercase (strings), got: " <> unlimited_inspect(request_headers)
+                "lowercase (strings), got: " <> inspect(request_headers)
 
       not valid_header_mapping?(response_headers) ->
         raise ArgumentError,
               "expected :response_headers to be a keyword list that defines the mapping " <>
                 "between Logger metadata keys (atoms) and response headers normalized to " <>
-                "lowercase (strings), got: " <> unlimited_inspect(response_headers)
+                "lowercase (strings), got: " <> inspect(response_headers)
 
       not valid_redacted_params?(redacted_params) ->
         raise ArgumentError,
               "expected :redacted_params to be a list of atoms or strings, got: " <>
-                unlimited_inspect(redacted_params)
+                inspect(redacted_params)
 
       true ->
         base_config = %{
@@ -298,7 +298,7 @@ defmodule Plux.Logger do
   end
 
   defp format_params(params) do
-    ["Parameters:", ?\s, unlimited_inspect(params)]
+    ["Parameters:", ?\s, inspect(params)]
   end
 
   defp format_response(conn, duration) do
@@ -383,8 +383,6 @@ defmodule Plux.Logger do
     is_list(redacted_params) and
       Enum.all?(redacted_params, &(is_binary(&1) or is_atom(&1)))
   end
-
-  defp unlimited_inspect(value), do: inspect(value, printable_limit: :infinity, limit: :infinity)
 
   defp lowercased_string?(value), do: is_binary(value) and String.downcase(value) == value
 end
